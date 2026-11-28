@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
 
 import pytest
 from app import db, flow
@@ -288,6 +290,49 @@ def test_live_trial_expiry_uses_only_this_trial_and_its_comparator(client, score
     assert len(ends) == 1
     assert ends[0]["evidence"]["trial_outcome"] == expected
     assert ends[0]["evidence"]["trial_sessions"] == len(scores)
+
+
+def test_building_subject_state_keeps_expired_trial_until_public_open(client, monkeypatch, tmp_path):
+    # Use separate SQLite connections so the two public requests can contend on the same plan.
+    engine = create_engine(f"sqlite:///{tmp_path / 'expiry.db'}", connect_args={"check_same_thread": False})
+    db.init_db(engine)
+    monkeypatch.setattr(db, "engine", engine)
+    sid = _subject_with_demo_material(client)
+    with Session(db.engine) as ses:
+        stored_plan = ses.get(db.PlanRow, sid)
+        stored_plan.mode = "TRIAL"
+        stored_plan.trial_until = (flow.clock.now() - timedelta(days=1)).date().isoformat()
+        ses.commit()
+
+        subject = ses.get(db.SubjectRow, sid)
+        rows = flow._completed(ses, sid)
+        view = flow._build_subject_state(subject, rows, flow._history(rows),
+                                        flow._plan(ses, sid), flow._stats(ses, sid))
+        assert view.plan.mode == "TRIAL"
+        ses.refresh(stored_plan)
+        assert stored_plan.mode == "TRIAL"
+        assert flow.reflections(ses, sid) == []
+
+    state_url = f"/api/subjects/{sid}/state"
+    evaluated = Barrier(2)
+    trial_result = flow._trial_result
+
+    def evaluate(*args, **kwargs):
+        result = trial_result(*args, **kwargs)
+        evaluated.wait(timeout=5)
+        return result
+
+    monkeypatch.setattr(flow, "_trial_result", evaluate)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(executor.map(client.get, [state_url, state_url]))
+    responses.append(client.get(state_url))
+    for response in responses:
+        assert response.status_code == 200
+        assert response.json()["plan"]["mode"] == "ADAPTIVE"
+        assert response.json()["plan"]["trial_until"] is None
+    reflections = client.get(f"/api/subjects/{sid}/reflections").json()
+    assert len(reflections) == 1
+    assert reflections[0]["evidence"]["trial_outcome"] == "insufficient_data"
 
 
 def test_unknown_persona_is_rejected(client):
