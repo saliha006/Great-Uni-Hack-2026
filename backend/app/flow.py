@@ -453,10 +453,16 @@ def subject_state(ses: Session, subject_id: int) -> s.SubjectState:
     rows = _completed(ses, subject_id)
     history = _history(rows)
     plan = _plan(ses, subject_id)
-    if _resolve_trial(ses, subject_id, plan, history, clock.now()):
-        ses.commit()
+    assessed_at = clock.now()
+    if _trial_expired(plan, assessed_at):
+        if _resolve_trial(ses, subject_id, plan, history, assessed_at):
+            ses.commit()
         plan = _plan(ses, subject_id)
-    stats = _stats(ses, subject_id)
+    return _build_subject_state(subject, rows, history, plan, _stats(ses, subject_id))
+
+
+def _build_subject_state(subject: db.SubjectRow, rows: list[db.SessionRow], history: list[t.SessionSummary],
+                         plan: t.Plan, stats: dict[t.Method, t.MethodStats]) -> s.SubjectState:
     sampler = {m: s.SamplerEntry(done=False) for m in t.LIVE_METHODS}
     for r in rows:
         if r.mode == "SAMPLER":
@@ -804,9 +810,13 @@ def _start_or_update_plan(ses: Session, subject_id: int, ref: t.Reflection, plan
     return next_plan, view
 
 
+def _trial_expired(plan: t.Plan, now: datetime) -> bool:
+    return plan.mode == "TRIAL" and bool(plan.trial_until) and now.date().isoformat() >= plan.trial_until[:10]
+
+
 def _trial_result(ses: Session, subject_id: int, plan: t.Plan, history: list[t.SessionSummary],
                   now: datetime, trigger: t.ReflectionTrigger) -> tuple[t.Plan, t.Reflection] | None:
-    if plan.mode != "TRIAL" or not plan.trial_until or now.date().isoformat() < plan.trial_until[:10]:
+    if not _trial_expired(plan, now):
         return None
 
     end = datetime.fromisoformat(plan.trial_until[:10])
