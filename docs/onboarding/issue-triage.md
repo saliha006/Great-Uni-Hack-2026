@@ -17,24 +17,24 @@ No duplicates, stale or done issues found.
 ## Ranked backlog (senior advisor, 2026-12-16)
 Existing issues and private security items are ranked together with the proposals. "Private" rows are tracked in the owner's local security notes, not as public issues.
 
-| Rank | Title | Source | Labels | Impact | Effort | Model |
+| Rank | Title | Issue | Labels | Impact | Effort | Model |
 |---|---|---|---|---|---|---|
 | 1 | Harden local backend defaults (security F1 to F3) | private | n/a | high | S | sonnet, opus review |
-| 2 | Keep tests off the real attune.db | proposed | dev-team, type:test | medium | S | haiku |
-| 3 | Make every OpenAI failure fall back instead of returning 500 | proposed | dev-team, type:bug | high | S | sonnet |
-| 4 | Declare Python 3.11 and split runtime from dev dependencies | proposed | dev-team, type:tech-debt | medium | S | haiku |
+| 2 | Keep tests off the real attune.db | #23 | dev-team, type:test | medium | S | haiku |
+| 3 | Make every OpenAI failure fall back instead of returning 500 | #21 | dev-team, type:bug | high | S | sonnet |
+| 4 | Declare Python 3.11 and split runtime from dev dependencies | #22 | dev-team, type:tech-debt | medium | S | haiku |
 | 5 | Remaining security hardening (F4 to F7) | private | n/a | low | M | sonnet |
-| 6 | Reject malformed event timestamps with 422 instead of 500 | proposed | dev-team, type:bug | low | XS | haiku |
-| 7 | Stop one rejected telemetry batch from blocking all later events | proposed | dev-team, type:bug | medium | S | sonnet |
+| 6 | Reject malformed event timestamps with 422 instead of 500 | #25 | dev-team, type:bug | low | XS | haiku |
+| 7 | Stop one rejected telemetry batch from blocking all later events | #27 | dev-team, type:bug | medium | S | sonnet |
 | 8 | #20 Preserve attention observations across restarts | existing | keep | medium | M | sonnet |
 | 9 | #15 Age readiness confidence against the assessment date | existing | keep | medium | S | sonnet |
-| 10 | Release the microphone after the Feynman permission check | proposed | dev-team, type:bug | low | XS | haiku |
+| 10 | Release the microphone after the Feynman permission check | #26 | dev-team, type:bug | low | XS | haiku |
 | 11 | #19 Demo dashboard first action | existing | keep | medium | S | sonnet |
-| 12 | Add tests for the API client and telemetry logic | proposed | dev-team, type:test | medium | S | sonnet |
+| 12 | Add tests for the API client and telemetry logic | #28 | dev-team, type:test | medium | S | sonnet |
 | 13 | #16 Benchmark the method selector | existing | keep | medium | M | sonnet |
-| 14 | Only serve tutor hints from a session that belongs to the subject | proposed | dev-team, type:bug | low | XS | haiku |
-| 15 | Add ruff to CI and remove stray eslint-disable comments | proposed | dev-team, type:tech-debt | low | S | haiku |
-| 16 | Correct the hosted-API comment and document VITE_API_URL | proposed | dev-team, type:docs | low | XS | haiku |
+| 14 | Only serve tutor hints from a session that belongs to the subject | #24 | dev-team, type:bug | low | XS | haiku |
+| 15 | Add ruff to CI and remove stray eslint-disable comments | #29 | dev-team, type:tech-debt | low | S | haiku |
+| 16 | Correct the hosted-API comment and document VITE_API_URL | #30 | dev-team, type:docs | low | XS | haiku |
 
 **Dropped:** "Add a dependency audit to CI". A gating audit would fail unrelated PRs on a laptop-only app. Turn on Dependabot alerts in the repo settings instead; it needs no code.
 
@@ -45,7 +45,7 @@ Existing issues and private security items are ranked together with the proposal
 
 ### Issue bodies
 
-#### Make every OpenAI failure fall back instead of returning 500
+#### Make every OpenAI failure fall back instead of returning 500 (#21)
 **What and why**
 `backend/app/llm.py` converts only `BadRequestError` (and the transient types) into `LLMError`. An expired key (`AuthenticationError`), a wrong model name (`NotFoundError`, `PermissionDeniedError`) or a missing key (`OpenAIError` when the client is built) escape as raw exceptions, so the template fallbacks in `engine/agent.py` and `app/tutor.py` never run and the request returns 500. A misconfigured key should degrade wording, not break the demo.
 
@@ -59,7 +59,7 @@ Existing issues and private security items are ranked together with the proposal
 
 **Suggested model:** sonnet
 
-#### Declare Python 3.11 and split runtime from dev dependencies
+#### Declare Python 3.11 and split runtime from dev dependencies (#22)
 **What and why**
 A fresh clone on macOS fails to install: the default `python3` is 3.9 and the pins need 3.11 (`openai==3.46.0`, `datetime.UTC` in `scripts/`). Nothing declares the version. `pytest` is in the runtime `requirements.txt`, and there is no lock of transitive versions.
 
@@ -74,7 +74,7 @@ Baseline install log in DIAGNOSIS.md (`No matching distribution found for openai
 
 **Suggested model:** haiku
 
-#### Keep tests off the real attune.db
+#### Keep tests off the real attune.db (#23)
 **What and why**
 App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is set, and only some tests set it. Running `pytest backend/tests/app` leaves `attune.db` in the working directory, so tests can pick up or overwrite a developer's demo data.
 
@@ -88,7 +88,7 @@ App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is s
 
 **Suggested model:** haiku
 
-#### Only serve tutor hints from a session that belongs to the subject
+#### Only serve tutor hints from a session that belongs to the subject (#24)
 **What and why**
 `tutor.ask` loads the current item from `body.session_id` without checking that the session belongs to `subject_id`, so a hint or quiz can come from another subject's session.
 
@@ -101,7 +101,7 @@ App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is s
 
 **Suggested model:** sonnet
 
-#### Reject malformed event timestamps with 422 instead of 500
+#### Reject malformed event timestamps with 422 instead of 500 (#25)
 **What and why**
 `SessionEvent.ts` is only length-capped. A value that does not parse raises `ValueError` inside `flow.events` and the route returns 500.
 
@@ -114,7 +114,7 @@ App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is s
 
 **Suggested model:** haiku
 
-#### Release the microphone after the Feynman permission check
+#### Release the microphone after the Feynman permission check (#26)
 **What and why**
 `Feynman.tsx` calls `getUserMedia` to check mic permission and discards the stream without stopping its tracks, so the browser can keep the mic indicator on.
 
@@ -127,7 +127,7 @@ App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is s
 
 **Suggested model:** haiku
 
-#### Stop one rejected telemetry batch from blocking all later events
+#### Stop one rejected telemetry batch from blocking all later events (#27)
 **What and why**
 `useTelemetry` puts a failed batch back at the front of the buffer on any error, including 4xx. If the backend rejects one event, that batch is resent on every flush, newer events queue behind it, and attention tracking goes quiet for the rest of the session. The buffer also has no cap, so it grows while the backend is down.
 
@@ -141,7 +141,7 @@ App startup creates tables in `sqlite:///./attune.db` unless `DATABASE_URL` is s
 
 **Suggested model:** haiku
 
-#### Add tests for the API client and telemetry logic
+#### Add tests for the API client and telemetry logic (#28)
 **What and why**
 The frontend has one test (`tests/workspace.test.mjs`). Error mapping in `api/client.ts` and the telemetry batching logic are untested, and both sit on the demo path. Tests run with plain `node --test`. Testing hooks or the Feynman component would need jsdom and a testing library, a new dependency that is out of scope unless the owner approves it.
 
@@ -155,7 +155,7 @@ The frontend has one test (`tests/workspace.test.mjs`). Error mapping in `api/cl
 
 **Suggested model:** sonnet
 
-#### Add ruff to CI and remove stray eslint-disable comments
+#### Add ruff to CI and remove stray eslint-disable comments (#29)
 **What and why**
 No Python linter is configured, and two `eslint-disable` comments exist with no ESLint installed. Ruff catches unused code and import mistakes before review. `tsc` already covers the frontend, so ESLint is not added.
 
@@ -169,7 +169,7 @@ No Python linter is configured, and two `eslint-disable` comments exist with no 
 
 **Suggested model:** haiku
 
-#### Correct the hosted-API comment and document VITE_API_URL
+#### Correct the hosted-API comment and document VITE_API_URL (#30)
 **What and why**
 `frontend/src/api/client.ts:12` says Vercel routes `/api` to the backend, but `vercel.json` rewrites every path to `index.html`. A hosted build without `VITE_API_URL` silently uses the mock. The comment and README should say what actually happens.
 
