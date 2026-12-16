@@ -8,9 +8,14 @@
 *.md
 !/progress.md
 !/README.md
-docs/
+# dev-team onboarding (2026-12-16): CLAUDE.md and docs/ are tracked; security notes stay local.
+!/CLAUDE.md
+!/docs/**/*.md
+docs/onboarding/SECURITY-PRIVATE.md
+CLAUDE-SECURITY-*/
 Research-Context/
-.claude/
+.claude/*
+!.claude/dev-team.env
 
 # Local data and caches
 *.db

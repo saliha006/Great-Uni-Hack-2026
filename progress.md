@@ -96,6 +96,13 @@ whenever you log an entry.
 
 ## Log (newest first)
 
+### 2026-12-16 10:45 - docs - dev-team onboarding: architecture, ADRs, diagnosis, issue triage - @yehor
+- **Where:** `dev-team/onboard` @ base `47f34c4` · merged to `main`: not yet (PR pending owner approval)
+- **Did:** Added `CLAUDE.md`, `docs/architecture.md`, `docs/engineering.md`, ADR-001 to ADR-004, `docs/onboarding/DIAGNOSIS.md`, `docs/onboarding/issue-triage.md` and `.claude/dev-team.env`. `.gitignore` now tracks these docs on `main`; this reverses the hackathon rule that only `progress.md` and `README.md` live on `main` (agreed with Saliha). Baseline on Python 3.11: engine 179 passed, app 135 passed, frontend 1 passed, build ok. A full security scan found 7 verified findings, shared privately with the owner.
+- **Touched:** `.gitignore`, `CLAUDE.md`, `docs/`, `.claude/dev-team.env`, `progress.md`. No application code.
+- **⚠️ Conflicts:** none in code. `CLAUDE.md` on `main` is new and differs from the team charter on the `context` branch; the charter stays the product spec.
+- **Status:** open
+
 ### 2026-11-07 17:15 — feat — Vercel config, engine guard + easing, PDF drop-in, active minutes — @saliha
 - **Where:** `yehor-ml-data`, `maxym-frontend`, `sali-backend` · merged to `main`: yes (also carried @maxym's `827821f` to `main`, tsc green)
 - **Did:** `vercel.json` (services: backend FastAPI `app/main.py` on `/api/*`, frontend Vite on `/*`; no bindings: nothing
