@@ -88,6 +88,7 @@ export interface AdvanceDaysResult { advanced_to: string; reflections: Reflectio
 
 export const isDone = (x: NextItem): x is Done => 'done' in x && x.done === true
 
+// The method's own name. What you do in it, in plain words, is in lib/method.ts.
 export const METHOD_LABEL: Record<Method, string> = {
   ACTIVE_RECALL: 'Active Recall',
   FEYNMAN: 'Feynman',

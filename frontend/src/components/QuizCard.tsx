@@ -1,13 +1,31 @@
 // One tutor or study-set question, answered through the same hint ladder as a session.
+import { Check, Lightbulb } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../api/client'
 import type { AnswerResult } from '../api/types'
-import { HintCard, ladderOpen, WorkedAnswer } from './HintLadder'
+import { plain } from '../lib/method'
+import { feedbackFor, ladderOpen, WorkedAnswer } from './HintLadder'
+import { Choices } from './session/Answers'
 import { Button, ErrorBox } from './ui'
 
-export function QuizCard({ subjectId, qid, kind, prompt, options, quote, source, marks, index }: {
-  subjectId: number; qid: string; kind: string; prompt: string; options?: string[] | null
-  quote?: string | null; source?: string; marks?: number | null; index?: number
+export function QuizCard({
+  subjectId,
+  qid,
+  kind,
+  prompt,
+  options,
+  quote,
+  source,
+  marks,
+}: {
+  subjectId: number
+  qid: string
+  kind: string
+  prompt: string
+  options?: string[] | null
+  quote?: string | null
+  source?: string
+  marks?: number | null
 }) {
   const [answer, setAnswer] = useState('')
   const [previous, setPrevious] = useState<string[]>([])
@@ -15,18 +33,18 @@ export function QuizCard({ subjectId, qid, kind, prompt, options, quote, source,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [started] = useState(() => Date.now())
-  const open = ladderOpen(result)
-  const over = result !== null && !open
-  const eliminated = new Set(result?.eliminated ?? [])
+  const open = ladderOpen(result),
+    over = result !== null && !open
+  const pickOne = kind === 'MCQ' && options?.length ? options : null
 
-  const send = async (value: string) => {
+  const send = async () => {
     setBusy(true)
     setError(null)
     try {
-      const r = await api.quizAnswer(subjectId, { qid, answer: value, latency_ms: Date.now() - started, previous })
-      if (r.signal === 'ATTEMPT') setPrevious((p) => [...p, value])
+      const r = await api.quizAnswer(subjectId, { qid, answer, latency_ms: Date.now() - started, previous })
+      if (r.signal === 'ATTEMPT') setPrevious((p) => [...p, answer])
       setResult(r)
-      if (ladderOpen(r) && kind !== 'MCQ') setAnswer('')
+      if (ladderOpen(r)) setAnswer('')
     } catch (e) {
       setError(e)
     } finally {
@@ -34,34 +52,74 @@ export function QuizCard({ subjectId, qid, kind, prompt, options, quote, source,
     }
   }
 
+  const f = result && feedbackFor(result, !!pickOne)
+  const Icon = f?.tone === 'right' ? Check : Lightbulb
   return (
-    <div className="rounded-(--radius-card) border border-line bg-surface p-4">
-      <div className="flex items-start gap-3">
-        {index != null && <span className="font-bold text-muted">{index}.</span>}
-        <p className="flex-1 text-lg font-semibold">{prompt}</p>
-        {marks != null && <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{marks} mark{marks === 1 ? '' : 's'}</span>}
+    <form
+      className="quiz ask"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (answer.trim() && !over && !busy) void send()
+      }}
+    >
+      <fieldset disabled={over || busy}>
+        <legend>
+          <h2>{prompt}</h2>
+          {marks != null && (
+            <p className="note">
+              {marks} {marks === 1 ? 'mark' : 'marks'}
+            </p>
+          )}
+        </legend>
+        {pickOne ? (
+          <Choices
+            options={pickOne}
+            pick={answer}
+            onPick={setAnswer}
+            done={over}
+            answer={result?.reveal}
+            out={open ? result?.eliminated : null}
+          />
+        ) : (
+          <label>
+            <span className="sr-only">Your answer</span>
+            <textarea
+              rows={3}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder={open ? 'Try again with the hint' : 'Your answer'}
+            />
+          </label>
+        )}
+      </fieldset>
+      <div className="say panel-say" data-tone={f?.tone} role="status">
+        {f && (
+          <>
+            <i data-tone={f.tone}>
+              <Icon size={24} weight="bold" aria-hidden="true" />
+            </i>
+            <div>
+              <h3>{f.title}</h3>
+              {f.text && <div className="say-text">{f.text}</div>}
+            </div>
+          </>
+        )}
       </div>
-      {kind === 'MCQ' && options?.length ? (
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {options.map((o, i) => (
-            <button key={o} disabled={over || busy || eliminated.has(o)} onClick={() => { setAnswer(o); void send(o) }}
-                    className={`rounded-(--radius-ctl) border px-3 py-2 text-left ${over && result!.reveal === o ? 'border-ok bg-ok-soft' : answer === o && over ? 'border-accent bg-accent-soft' : 'border-line hover:bg-sunken'} ${eliminated.has(o) ? 'line-through opacity-35' : ''}`}>
-              <span className="mr-2 font-bold text-muted">{String.fromCharCode(65 + i)}</span>{o}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-3">
-          <textarea rows={2} value={answer} readOnly={over} onChange={(e) => setAnswer(e.target.value)}
-                    placeholder={open ? 'Try again with the hint' : 'Your answer'}
-                    className="w-full rounded-(--radius-ctl) border border-line bg-bg p-2" />
-          {!over && <Button size="sm" variant="primary" className="mt-2" disabled={busy} onClick={() => send(answer)}>{open ? 'Try again' : 'Check'}</Button>}
+      {over && <WorkedAnswer result={result} />}
+      {over && quote && !result.explanation && (
+        <blockquote>
+          {quote}
+          {source && <cite>From {plain(source)}</cite>}
+        </blockquote>
+      )}
+      {error !== null && <ErrorBox error={error} />}
+      {!over && (
+        <div>
+          <Button variant="big" type="submit" disabled={busy || !answer.trim()}>
+            Check
+          </Button>
         </div>
       )}
-      {open && <HintCard result={result!} />}
-      {over && <WorkedAnswer result={result!} />}
-      {error !== null && <div className="mt-3"><ErrorBox error={error} /></div>}
-      {quote && over && <p className="mt-2 text-xs text-muted">Built from: “{quote}” · {source}</p>}
-    </div>
+    </form>
   )
 }

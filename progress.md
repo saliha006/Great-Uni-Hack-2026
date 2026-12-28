@@ -96,6 +96,21 @@ whenever you log an entry.
 
 ## Log (newest first)
 
+### 2026-12-28 23:15 — feat — New interface: the Ring — @yehor
+- **Where:** `ring-design` · merged to `main`: no (draft pull request)
+- **Did:** Rebuilt every page around one main action. Today = method, a glass timer you turn, Start. Session = one question,
+  one button, the same timer at the top. Progress = a glass reader you slide along your sessions, plus what Attune changed.
+  Settings on every page: text size, spacing, page tint, no motion. Home + Dashboard are now Today; Dashboard + Insights
+  are now Progress; Tutor chat and Study tools share the new parts. Sessions can carry the minutes the student set, and the
+  Feynman brief says which part of the notes to teach. New README screenshot and walkthrough.
+- **Touched:** `frontend/**`, `backend/app/{flow,schemas}.py`, `backend/tests/app/test_flow.py`, `README.md`, `assets/demo/**`
+- **Brief task:** none (redesign after the hackathon)
+- **⚠️ Conflicts:** @maxym: replaces most of `frontend/src/components` and `pages`; branch from `ring-design` for new UI work ·
+  @saliha: `POST /sessions` takes an optional `planned_minutes` (5 to 60); old calls work as before
+- **📨 Needs:** @saliha @maxym: a look at the pull request before it merges
+- **Agreed by:** not yet
+- **Status:** open
+
 ### 2026-11-07 17:15 — feat — Vercel config, engine guard + easing, PDF drop-in, active minutes — @saliha
 - **Where:** `yehor-ml-data`, `maxym-frontend`, `sali-backend` · merged to `main`: yes (also carried @maxym's `827821f` to `main`, tsc green)
 - **Did:** `vercel.json` (services: backend FastAPI `app/main.py` on `/api/*`, frontend Vite on `/*`; no bindings: nothing

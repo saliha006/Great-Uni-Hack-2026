@@ -55,6 +55,23 @@ def test_unknown_subject_is_404(client):
     assert client.get("/api/subjects/999/state").status_code == 404
 
 
+def test_feynman_brief_says_which_part_to_teach(client):
+    sid = _subject_with_demo_material(client)
+    session = client.post("/api/sessions", json={"subject_id": sid, "method": "FEYNMAN"}).json()
+    brief = client.get(f"/api/sessions/{session['id']}/next-item").json()
+    assert " ".join(flow.DEMO_MATERIAL.split()[:8]) in brief["prompt"]
+
+
+def test_session_keeps_the_time_the_student_set(client):
+    sid = _subject_with_demo_material(client)
+    planned = client.get(f"/api/subjects/{sid}/state").json()["plan"]["session_minutes"]
+    start = lambda **extra: client.post("/api/sessions", json={"subject_id": sid, **extra})
+    assert start().json()["planned_minutes"] == planned
+    assert start(planned_minutes=8).json()["planned_minutes"] == 8
+    assert start(planned_minutes=2).status_code == start(planned_minutes=90).status_code == 422
+    assert client.get(f"/api/subjects/{sid}/state").json()["plan"]["session_minutes"] == planned
+
+
 def test_sampler_runs_each_method_then_turns_adaptive(client):
     sid = _subject_with_demo_material(client)
     methods = set()

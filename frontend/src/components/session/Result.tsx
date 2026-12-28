@@ -1,63 +1,86 @@
-import type { SessionResult } from '../../api/types'
+import { X } from '@phosphor-icons/react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { Method, SessionResult } from '../../api/types'
 import { METHOD_LABEL } from '../../api/types'
-import { ReflectionCard } from '../ReflectionCard'
-import { Button, ButtonLink, Card, Chip } from '../ui'
+import { useLocal } from '../../lib/local'
+import { LIVE_METHODS, outOf5, plain, plural } from '../../lib/method'
+import { ReflectionNote } from '../ReflectionNote'
+import { SessionBar } from '../SessionBar'
+import { Settings } from '../Settings'
 
-export function Result({ result, focusedMin, subjectName, onAgain }: { result: SessionResult; focusedMin: number; subjectName: string; onAgain: () => void }) {
+export function Result({
+  result,
+  method,
+  focusedMin,
+  onAgain,
+  starting,
+}: {
+  result: SessionResult
+  method: Method
+  focusedMin: number
+  onAgain: () => void
+  starting: boolean
+}) {
+  const navigate = useNavigate()
+  const h = useRef<HTMLHeadingElement>(null)
+  const [shownAt] = useState(() => performance.now())
+  const open = useLocal((s) => s.questions.filter((q) => !q.resolved).length)
+  useEffect(() => {
+    h.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [])
   const st = result.subject_state
-  // Under a minute, whole-minute rounding reads as "0 of 1 min", so switch units.
-  const short = result.active_minutes < 1
-  const unit = short ? 's' : 'min'
-  const scale = short ? 60 : 1
-  const total = Math.max(1, Math.round(result.active_minutes * scale))
-  const focused = Math.min(total, Math.max(0, Math.round(focusedMin * scale)))
-  const correct = Math.round(result.probe_score * 5)
-  const best = [...st.method_stats].sort((a, b) => b.mean_reward - a.mean_reward)[0]
+  const total = Math.round(result.active_minutes)
+  const focused = Math.min(total, Math.max(0, Math.round(focusedMin)))
+  const tried = LIVE_METHODS.filter((m) => st.sampler[m]?.done).length
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold uppercase tracking-wide text-muted">Session done · {subjectName}</p>
-        <h2 className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">
-          Quick check {correct}/5
-        </h2>
-        <p className="mt-2 text-xl">You were focused for about {focused} of {total} {unit}.</p>
-      </div>
-
-      <details className="rounded-(--radius-card) border border-line bg-surface p-4">
-        <summary className="cursor-pointer font-semibold">Session details</summary>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <Card>
-          <p className="text-sm text-muted">Learning per minute</p>
-          <p className="text-2xl font-bold">{result.efficiency.toFixed(2)}</p>
-          <p className="text-sm text-muted">quick-check score (0–1) per active minute</p>
-        </Card>
-        <Card>
-          <p className="text-sm text-muted">Trying study methods</p>
-          <p className="text-2xl font-bold">
-            {Object.values(st.sampler).filter((s) => s.done).length} of 3 rounds
+    <div className="session">
+      <header className="top">
+        <button type="button" className="close" aria-label="Close" onClick={() => navigate('/')}>
+          <X size={28} weight="bold" />
+        </button>
+        <div className="progress">
+          <div className="track">
+            <span style={{ width: '100%' }} />
+          </div>
+          <p>
+            <span>Finished</span>
           </p>
-          <p className="text-sm text-muted">{st.subject.phase === 'ADAPTIVE' ? 'Done. Attune now picks for you.' : 'Keep going to find your best method.'}</p>
-        </Card>
-        <Card>
-          <p className="text-sm text-muted">Best fit so far</p>
-          <p className="text-2xl font-bold">{best ? METHOD_LABEL[best.method] : '—'}</p>
-          <Chip>{st.confidence === 'EARLY' ? 'Early read' : st.confidence === 'MODERATE' ? 'Getting clearer' : 'Confident'}</Chip>
-        </Card>
+        </div>
+        <div className="tools">
+          <Settings />
+        </div>
+      </header>
+      <div className="middle result">
+        <h1 ref={h} tabIndex={-1}>
+          {outOf5(result.probe_score)} out of 5
+        </h1>
+        <p className="lead">
+          {st.subject.name}, {METHOD_LABEL[method]}.{' '}
+          {total < 2 ? 'That was a very short one.' : `You were focused for about ${focused} of ${total} minutes.`}
+        </p>
+        <p className="lead">
+          <b>Next time:</b> {METHOD_LABEL[st.plan.method]}, {plural(st.plan.session_minutes, 'minute')}. {plain(st.plan.reason)}
+        </p>
+        {st.subject.phase === 'SAMPLING' && (
+          <p className="note">You have tried {tried} of 3 methods. Attune picks for you once you have tried all three.</p>
+        )}
+        {result.reflection && <ReflectionNote reflection={result.reflection} />}
       </div>
-      </details>
-
-      {result.reflection && <ReflectionCard reflection={result.reflection} subjectName={subjectName} />}
-
-      <Card className="bg-sunken">
-        <p className="font-semibold">Next time: {METHOD_LABEL[st.plan.method]} · {st.plan.session_minutes} min</p>
-        <p className="text-muted">{st.plan.reason}</p>
-      </Card>
-
-      <div className="flex flex-wrap gap-3">
-        <ButtonLink to="/" variant="primary">Back to dashboard</ButtonLink>
-        <Button onClick={onAgain}>Another session</Button>
-        <ButtonLink to={`/insights/${st.subject.id}`} variant="ghost">See insights</ButtonLink>
-      </div>
+      <SessionBar
+        button={{
+          text: 'Done',
+          press: () => {
+            if (performance.now() - shownAt > 300) navigate('/')
+          },
+        }}
+        quiet={[
+          { text: 'Do another session', press: onAgain, off: starting },
+          { text: 'See my progress', press: () => navigate(`/insights/${st.subject.id}`) },
+          open > 0 && { text: `Open ${plural(open, 'parked question')}`, press: () => navigate('/questions') },
+        ]}
+      />
     </div>
   )
 }

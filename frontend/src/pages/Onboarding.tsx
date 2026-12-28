@@ -1,13 +1,20 @@
+// Add a subject in three short steps: its name, your notes, then the first session.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { UploadSimple } from '@phosphor-icons/react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, usingMock } from '../api/client'
 import type { Subject, SubjectKind } from '../api/types'
 import { PageShell } from '../components/PageShell'
-import { Button, ButtonLink, Card, ErrorBox } from '../components/ui'
+import { Button, ButtonLink, ErrorBox } from '../components/ui'
+import { plural } from '../lib/method'
 import { useStartSession } from '../lib/useStartSession'
 
-const STEPS = ['Subject', 'Notes', 'First session'] as const
+const STEPS = ['Your subject', 'Your notes', 'First session']
 const MIN_WORDS = 900
+const KINDS: [SubjectKind, string, string][] = [
+  ['KNOWLEDGE', 'Things to know', 'Theory, languages, history'],
+  ['PERFORMANCE', 'Problems to solve', 'Maths, coding, physics'],
+]
 
 export function Onboarding() {
   const qc = useQueryClient()
@@ -17,11 +24,10 @@ export function Onboarding() {
   const [exam, setExam] = useState('')
   const [text, setText] = useState('')
   const [pdf, setPdf] = useState<{ name: string; b64: string } | null>(null)
-  const [pdfNote, setPdfNote] = useState<string | null>(null)
+  const [fileNote, setFileNote] = useState<string | null>(null)
   const [subject, setSubject] = useState<Subject | null>(null)
   const [chunks, setChunks] = useState(0)
   const start = useStartSession()
-
   const words = text.split(/\s+/).filter(Boolean).length
 
   const create = useMutation({
@@ -29,7 +35,7 @@ export function Onboarding() {
     onSuccess: (s) => {
       setSubject(s)
       setStep(1)
-      qc.invalidateQueries({ queryKey: ['subjects'] })
+      void qc.invalidateQueries({ queryKey: ['subjects'] })
     },
   })
   const material = useMutation({
@@ -37,7 +43,7 @@ export function Onboarding() {
     onSuccess: (r) => {
       setChunks(r.chunk_count)
       setStep(2)
-      qc.invalidateQueries({ queryKey: ['subjects'] })
+      void qc.invalidateQueries({ queryKey: ['subjects'] })
     },
   })
 
@@ -45,135 +51,173 @@ export function Onboarding() {
     if (!f) return
     // Text files are read here; a PDF goes to the backend base64-encoded and is read there with pypdf.
     if (f.type === 'application/pdf') {
-      if (usingMock) { setPdfNote('PDF reading needs the backend. Paste the text instead.'); return }
+      if (usingMock) {
+        setFileNote('This copy of Attune can only read text files. Paste the text instead.')
+        return
+      }
       const bytes = new Uint8Array(await f.arrayBuffer())
       let bin = ''
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
       setPdf({ name: f.name, b64: btoa(bin) })
-      setPdfNote(`${f.name} attached; its text is read when you continue.`)
+      setFileNote(`${f.name} is ready.`)
       return
     }
     setPdf(null)
-    setPdfNote(null)
+    setFileNote(null)
     setText(await f.text())
   }
-
-  const submitSubject = (e: FormEvent) => {
-    e.preventDefault()
-    if (name.trim()) create.mutate()
+  const again = () => {
+    setStep(0)
+    setName('')
+    setText('')
+    setExam('')
+    setSubject(null)
+    setPdf(null)
+    setFileNote(null)
+    create.reset()
+    material.reset()
   }
 
   return (
-    <PageShell where="Add a subject">
-      <ol className="mb-6 flex max-w-2xl gap-2" aria-label="Progress">
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex-1" aria-current={i === step ? 'step' : undefined}>
-            <div className={`h-1.5 rounded-full ${i <= step ? 'bg-ink' : 'bg-line'}`} />
-            <span className={`mt-1 block text-sm ${i === step ? 'font-semibold' : 'text-muted'}`}>{s}</span>
-          </li>
-        ))}
-      </ol>
+    <PageShell title="Add a subject">
+      <div className="page setup">
+        <div className="progress">
+          <div className="track" role="progressbar" aria-label="Add a subject" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}>
+            <span style={{ width: `${((step + 1) / 3) * 100}%` }} />
+          </div>
+          <p>
+            <span>
+              Step {step + 1} of 3: {STEPS[step]}
+            </span>
+          </p>
+        </div>
 
-      {step === 0 && (
-        <Card className="max-w-xl">
-          <form onSubmit={submitSubject} className="space-y-5">
-            <h1 className="text-2xl font-extrabold">What are you studying?</h1>
-            <label className="block">
-              <span className="font-semibold">Subject name</span>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Data Structures"
-                className="mt-1 w-full rounded-(--radius-ctl) border border-line bg-bg px-3 py-2.5 text-base"
-              />
+        {step === 0 && (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault()
+              if (name.trim()) create.mutate()
+            }}
+          >
+            <Title>What are you studying?</Title>
+            <label className="field">
+              <b>Subject name</b>
+              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Data Structures" />
             </label>
-            <fieldset>
-              <legend className="font-semibold">What kind of subject?</legend>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {([
-                  ['PERFORMANCE', 'Problem-solving', 'Maths, coding, anything you solve'],
-                  ['KNOWLEDGE', 'Knowledge', 'Theory, languages, humanities'],
-                ] as const).map(([v, label, hint]) => (
-                  <label key={v} className={`cursor-pointer rounded-(--radius-ctl) border p-3 ${kind === v ? 'border-ink bg-sunken' : 'border-line'}`}>
-                    <input type="radio" name="kind" value={v} checked={kind === v} onChange={() => setKind(v)} className="mr-2" />
-                    <span className="font-semibold">{label}</span>
-                    <span className="mt-1 block text-sm text-muted">{hint}</span>
+            <fieldset className="field">
+              <legend>
+                <b>What is it mostly?</b>
+              </legend>
+              <div className="options two">
+                {KINDS.map(([value, label, examples]) => (
+                  <label key={value} className="option">
+                    <input type="radio" name="kind" checked={kind === value} onChange={() => setKind(value)} />
+                    <span className="face">
+                      <span>
+                        <b>{label}</b>
+                        <small>{examples}</small>
+                      </span>
+                    </span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            <label className="block">
-              <span className="font-semibold">Exam date</span> <span className="text-muted">(optional)</span>
-              <input type="date" value={exam} onChange={(e) => setExam(e.target.value)} className="mt-1 block rounded-(--radius-ctl) border border-line bg-bg px-3 py-2.5" />
+            <label className="field short">
+              <b>Exam date, if you have one</b>
+              <input type="date" value={exam} onChange={(e) => setExam(e.target.value)} />
             </label>
             {create.isError && <ErrorBox error={create.error} />}
-            <Button variant="primary" type="submit" disabled={!name.trim() || create.isPending}>
-              {create.isPending ? 'Saving…' : 'Continue'}
-            </Button>
+            <div>
+              <Button variant="big" type="submit" disabled={!name.trim() || create.isPending}>
+                Continue
+              </Button>
+            </div>
           </form>
-        </Card>
-      )}
+        )}
 
-      {step === 1 && subject && (
-        <Card className="max-w-2xl">
-          <h1 className="text-2xl font-extrabold">Add notes for {subject.name}</h1>
-          <p className="mt-1 text-muted">Paste your notes or a reading. You'll study one short section at a time.</p>
-          <label className="mt-4 block">
-            <span className="font-semibold">Your notes</span>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={7}
-              className="mt-1 w-full rounded-(--radius-ctl) border border-line bg-bg p-3 text-base leading-relaxed"
-              placeholder="Paste text here…"
-            />
-          </label>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-            <span className={words > 0 && words < MIN_WORDS ? 'font-semibold text-warn' : 'text-muted'}>
-              {words} words{words > 0 && words < MIN_WORDS ? ` · aim for ${MIN_WORDS} for three practice sessions` : ''}
-            </span>
-            <label className="ml-auto cursor-pointer font-semibold underline">
-              {usingMock ? 'Upload a text file' : 'Upload a text file or PDF'}
-              <input type="file" accept={usingMock ? '.txt,.md,text/plain' : '.txt,.md,text/plain,application/pdf'} className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+        {step === 1 && subject && (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault()
+              material.mutate()
+            }}
+          >
+            <Title>Add your {subject.name} notes</Title>
+            <p className="lead">Every question Attune asks comes from them.</p>
+            <label className="field">
+              <b>Your notes</b>
+              <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder="Paste them here" />
             </label>
-            {usingMock && <p className="w-full text-muted">PDF upload needs the Attune backend. You can paste the text here.</p>}
-            {pdfNote && <p role="status" className="mt-2 text-sm font-semibold">{pdfNote}</p>}
-          </div>
-          {material.isError && <div className="mt-3"><ErrorBox error={material.error} /></div>}
-          <div className="mt-5 flex gap-3">
-            <Button variant="primary" onClick={() => material.mutate()} disabled={(!words && !pdf) || material.isPending}>
-              {material.isPending ? 'Preparing your notes…' : 'Save notes'}
-            </Button>
-            <Button variant="ghost" onClick={() => setStep(0)}>Back</Button>
-          </div>
-        </Card>
-      )}
+            <div className="row">
+              <p className="note">
+                {plural(words, 'word')}
+                {words > 0 && words < MIN_WORDS && `. About ${MIN_WORDS} gives you enough for three sessions.`}
+              </p>
+              <label className="soft upload">
+                <UploadSimple size={24} aria-hidden="true" />
+                {usingMock ? 'Use a text file' : 'Use a text file or PDF'}
+                <input
+                  type="file"
+                  accept={usingMock ? '.txt,.md,text/plain' : '.txt,.md,text/plain,application/pdf'}
+                  className="sr-only"
+                  onChange={(e) => void onFile(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            {fileNote && (
+              <p role="status" className="notice">
+                {fileNote}
+              </p>
+            )}
+            {material.isError && <ErrorBox error={material.error} />}
+            <div>
+              <Button variant="big" type="submit" disabled={(!words && !pdf) || material.isPending}>
+                {material.isPending ? 'Reading your notes' : 'Continue'}
+              </Button>
+            </div>
+          </form>
+        )}
 
-      {step === 2 && subject && (
-        <Card className="max-w-xl">
-          <h1 className="text-2xl font-extrabold">Find what works for you</h1>
-          <p className="mt-2 leading-relaxed">
-            Try three study methods, about 15 minutes each. A short check after each session helps compare them. You can do them on different days.
-          </p>
-          <p className="mt-2 text-sm text-muted">Your notes are ready: {chunks} short section{chunks === 1 ? '' : 's'}.</p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button variant="primary" size="lg" onClick={() => start.mutate({ subjectId: subject.id, subjectName: subject.name })} disabled={start.isPending}>
-              Start first session
-            </Button>
-            <ButtonLink to="/study">I'll do this later</ButtonLink>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setStep(0); setName(''); setText(''); setExam(''); setSubject(null)
-              }}
-            >
-              Add another subject
-            </Button>
+        {step === 2 && subject && (
+          <div className="last">
+            <Title>Your notes are ready</Title>
+            <p className="lead">
+              Your first three sessions each use a different way to study. A short check after each one shows which works best for you.
+            </p>
+            <p className="note">Attune split your notes into {plural(chunks, 'short part')}.</p>
+            <div className="acts start">
+              <Button
+                variant="big"
+                onClick={() => start.mutate({ subjectId: subject.id, subjectName: subject.name })}
+                disabled={start.isPending}
+              >
+                Start first session
+              </Button>
+              <ButtonLink variant="quiet" to="/">
+                Not now
+              </ButtonLink>
+              <Button variant="quiet" onClick={again}>
+                Add another subject
+              </Button>
+            </div>
+            {start.isError && <ErrorBox error={start.error} />}
           </div>
-          {start.isError && <div className="mt-3"><ErrorBox error={start.error} /></div>}
-        </Card>
-      )}
+        )}
+      </div>
     </PageShell>
+  )
+}
+
+// Each step is new to a screen reader too, so its heading takes the focus (not on the first page load).
+function Title({ children }: { children: ReactNode }) {
+  const h = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    h.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [])
+  return (
+    <h1 ref={h} tabIndex={-1}>
+      {children}
+    </h1>
   )
 }

@@ -22,6 +22,17 @@ export function useTelemetry(sessionId: number, onIntervention: (i: Intervention
   pausedRef.current = paused
   onIntRef.current = onIntervention
 
+  // Time spent on a break or paused isn't thinking time, so it doesn't count towards the answer on screen.
+  const pausedAt = useRef<number | null>(null)
+  useEffect(() => {
+    if (paused) { pausedAt.current = Date.now(); return }
+    if (pausedAt.current === null) return
+    const gap = Date.now() - pausedAt.current
+    pausedAt.current = null
+    lastInput.current = Date.now()
+    shownAt.current.forEach((at, id) => shownAt.current.set(id, at + gap))
+  }, [paused])
+
   const emit = useCallback((type: EventType, extra: Partial<SessionEvent> = {}) => {
     buffer.current.push({ type, ts: new Date().toISOString(), ...extra })
   }, [])

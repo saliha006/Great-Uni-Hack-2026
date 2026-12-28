@@ -1,21 +1,24 @@
-// A moving gradient orb for voice: breathes when idle, swells with your voice, pulses with Sam's.
+// The glass ball you talk to: it breathes when idle, swells with your voice and turns faster with Sam's.
 import { useEffect, useRef } from 'react'
 
 export type OrbState = 'idle' | 'connecting' | 'listening' | 'speaking'
 
 const LABEL: Record<OrbState, string> = {
-  idle: 'Tap to talk to Sam',
-  connecting: 'Connecting…',
-  listening: 'Listening… tap to hang up',
-  speaking: 'Sam is talking… tap to hang up',
+  idle: 'Press to talk',
+  connecting: 'Connecting',
+  listening: 'Sam is listening',
+  speaking: 'Sam is talking',
 }
 
-export function VoiceOrb({ state, level, onClick, disabled }: {
+export function VoiceOrb({
+  state,
+  level,
+  onClick,
+}: {
   state: OrbState
   // 0..1 loudness, read every frame (the SDK exposes input/output volume as plain getters).
   level?: () => number
   onClick: () => void
-  disabled?: boolean
 }) {
   const core = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -31,19 +34,13 @@ export function VoiceOrb({ state, level, onClick, disabled }: {
     return () => cancelAnimationFrame(frame)
   }, [level, state])
 
+  const live = state === 'listening' || state === 'speaking'
   return (
-    <div className="flex flex-col items-center gap-4">
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={LABEL[state]}
-        className="group relative grid size-56 place-items-center rounded-full outline-offset-8 disabled:opacity-60 sm:size-64"
-      >
-        <span aria-hidden className={`orb-glow absolute inset-0 rounded-full ${state === 'speaking' ? 'orb-fast' : ''}`} />
-        <span ref={core} aria-hidden className={`orb-core relative size-40 rounded-full sm:size-48 ${state === 'idle' ? 'orb-breathe' : ''} ${state === 'connecting' ? 'animate-pulse' : ''}`} />
+    <div className="orb" data-state={state}>
+      <button type="button" onClick={onClick} disabled={state === 'connecting'} aria-label={live ? 'Hang up' : LABEL[state]}>
+        <span ref={core} aria-hidden="true" />
       </button>
-      <p className="text-lg font-semibold" role="status">{LABEL[state]}</p>
+      <p role="status">{LABEL[state]}</p>
     </div>
   )
 }

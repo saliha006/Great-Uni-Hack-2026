@@ -11,12 +11,14 @@
     "gen:api": "openapi-typescript ${VITE_API_URL:-http://localhost:8000}/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.10.0",
     "@elevenlabs/react": "^1.21.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-query": "^5.107.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router-dom": "7.18.5",
-    "recharts": "^3.10.1"
+    "react-router-dom": "7.18.5"
   },
   "engines": {
     "node": "^22.22.0 || >=24.0.0"

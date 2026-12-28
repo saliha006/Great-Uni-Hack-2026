@@ -1,7 +1,7 @@
 // Guided demo: Next / Back walks through the pitch, moving to the right screen with a short note at each step.
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Method } from '../api/types'
 import { setLocal } from '../lib/local'
@@ -27,11 +27,11 @@ const ADA_INSIGHTS = ({ subjectId }: Ctx) => `/insights/${subjectId}`
 
 const STEPS: Step[] = [
   {
-    title: 'Explore Ada’s study plan',
-    note: 'Ada studies Data Structures. Load her sample history to see how Attune compares methods, responds to fatigue, and tests a change in plan.',
+    title: 'Meet Ada',
+    note: 'Ada is studying Data Structures. Load a few weeks of made-up sessions to see what Attune learns from them.',
     cta: {
       label: 'Load Ada',
-      done: 'Ada’s calibration and first weekly reflection are ready.',
+      done: "These are Ada's sessions so far. Slide along the chart to read each one.",
       run: async () => {
         const r = await api.devSeed('ada')
         setLocal({ seededFlag: true, resume: null })
@@ -40,16 +40,16 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: 'Compare the three methods',
-    note: 'Ada took the same five-question Quick Check after Active Recall, Practice Test and Feynman. Compare their estimated fit and uncertainty in the methods chart. In her first weekly reflection, Attune shortens sessions while her focus recovers.',
+    title: 'Three ways to study, one check',
+    note: 'Ada tried three methods and took the same 5-question check after each. "How sure is Attune?" shows how well each one seems to fit. When Ada got tired, Attune made the sessions shorter.',
     enter: async (ctx) => ADA_INSIGHTS(ctx),
   },
   {
-    title: 'See why Attune starts a trial',
-    note: 'Skip one week of the sample history. Ada’s scores have levelled off on Practice Test even though her focus recovered. Attune starts a seven-day Feynman trial.',
+    title: 'See Attune change the plan',
+    note: "Move on one week. Ada's focus is back, but the scores have stopped rising.",
     cta: {
-      label: 'Advance 7 days',
-      done: 'The latest sample reflection shows why Attune starts the Feynman trial.',
+      label: 'Move on 7 days',
+      done: 'Attune now tries a different method for 7 days. "What Attune changed" says why.',
       run: async (ctx) => {
         await api.devAdvanceDays(7)
         return ADA_INSIGHTS(ctx)
@@ -57,11 +57,11 @@ const STEPS: Step[] = [
     },
   },
   {
-    title: 'See whether the trial worked',
-    note: 'Compare Ada’s Feynman scores from the trial with her recent Practice Test scores. The plan keeps the trial method when the average score rises by at least five percentage points.',
+    title: 'Did the change work?',
+    note: 'Attune keeps the new method only if the scores go up by at least 5 points out of 100.',
     cta: {
-      label: 'Advance 7 more days',
-      done: 'The trial result is in the latest sample reflection.',
+      label: 'Move on 7 more days',
+      done: 'The newest change on this page says how it went. You can also try a session yourself.',
       run: async (ctx) => {
         await api.devAdvanceDays(7)
         return ADA_INSIGHTS(ctx)
@@ -81,12 +81,15 @@ function readProgress(): TourProgress {
         return { step, completed }
       }
     }
-  } catch { /* start at the first step when progress is unavailable */ }
+  } catch {
+    /* start at the first step when progress is unavailable */
+  }
   return { step: 0, completed: [] }
 }
 
 export function Tour() {
   const navigate = useNavigate()
+  const studying = useLocation().pathname.startsWith('/session/') // nothing else belongs on screen in a session
   const qc = useQueryClient()
   const [progress, setProgress] = useState(readProgress)
   const i = progress.step
@@ -95,8 +98,22 @@ export function Tour() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    try { sessionStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(progress)) } catch { /* keep progress in memory */ }
+    try {
+      sessionStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(progress))
+    } catch {
+      /* keep progress in memory */
+    }
   }, [progress])
+
+  // The page below fits itself into the height that is left.
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) =>
+      document.documentElement.style.setProperty('--tour', `${(e.target as HTMLElement).offsetHeight}px`),
+    )
+    ro.observe(box.current!)
+    return () => ro.disconnect()
+  }, [])
 
   const run = async (fn: (c: Ctx) => Promise<string | void>, completeStep?: number) => {
     setBusy(true)
@@ -127,41 +144,62 @@ export function Tour() {
   const step = STEPS[i]
   const cta = step.cta
   const done = progress.completed.includes(i)
-  const completed = i === STEPS.length - 1 && done
+  const last = i === STEPS.length - 1
+  const sample = (method: Method) => run(({ subjectId }) => openSession(subjectId, method))
   return (
-    <aside aria-labelledby="demo-step" className="relative z-20 mx-auto w-full max-w-6xl px-4 pt-4">
-      <div className="rounded-(--radius-card) border border-line bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="mr-auto text-sm font-semibold text-muted">Guided demo · Demo data</p>
-          <button type="button" onClick={openTour} className="text-sm font-semibold underline">Replay</button>
-          <button type="button" onClick={leaveTour} className="text-sm font-semibold underline">Leave demo</button>
-        </div>
-        <h2 id="demo-step" className="mt-2 text-xl font-extrabold" aria-live="polite">{step.title}</h2>
-        <p className="mt-2 max-w-3xl leading-relaxed">{step.note}</p>
-        {i === 0 && (
-          <p className="mt-2 text-sm text-muted">Runs in this browser tab. Tutor chat, generated study tools and voice need the live backend.</p>
+    <aside aria-labelledby="demo-step" className="tour" ref={box} hidden={studying}>
+      <div className="tour-text">
+        <p className="note">
+          Guided demo, {i + 1} of {STEPS.length}
+        </p>
+        <h2 id="demo-step" aria-live="polite">
+          {step.title}
+        </h2>
+        <p>{cta && done ? cta.done : step.note}</p>
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
         )}
-        {cta && done && <p className="mt-2 font-semibold text-ok" role="status">{cta.done}</p>}
-        {error && <p className="mt-3 rounded-(--radius-ctl) bg-warn-soft px-3 py-2" role="alert">{error}</p>}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {cta && !done && (
-            <Button variant="primary" disabled={busy} onClick={() => run(cta.run, i)}>
-              {busy ? 'Working…' : cta.label}
+      </div>
+      <div className="tour-acts">
+        {last && done && (
+          <>
+            <Button disabled={busy} onClick={() => sample('PRACTICE_TEST')}>
+              Try answering questions
+            </Button>
+            <Button disabled={busy} onClick={() => sample('FEYNMAN')}>
+              Try teaching Sam
+            </Button>
+          </>
+        )}
+        {cta && !done ? (
+          <Button variant="big" disabled={busy} onClick={() => run(cta.run, i)}>
+            {cta.label}
+          </Button>
+        ) : last ? (
+          <Button variant="big" disabled={busy} onClick={leaveTour}>
+            Finish
+          </Button>
+        ) : (
+          <Button variant="big" disabled={busy} onClick={() => go(i + 1)}>
+            Next
+          </Button>
+        )}
+        <div className="quiets">
+          {i > 0 && (
+            <Button variant="quiet" disabled={busy} onClick={() => go(i - 1)}>
+              Back
             </Button>
           )}
-          {completed && (
-            <>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => navigate(ADA_INSIGHTS(ctx))}>Ada’s insights</Button>
-              <Button size="sm" disabled={busy} onClick={() => run(({ subjectId }) => openSession(subjectId, 'PRACTICE_TEST'))}>Try Practice Test</Button>
-              <Button size="sm" disabled={busy} onClick={() => run(({ subjectId }) => openSession(subjectId, 'FEYNMAN'))}>Try typed Feynman</Button>
-            </>
+          {i > 0 && (
+            <Button variant="quiet" onClick={openTour}>
+              Start again
+            </Button>
           )}
-          <div className="ml-auto flex gap-2">
-            {i > 0 && <Button size="sm" variant="ghost" disabled={busy} onClick={() => go(i - 1)}>Back</Button>}
-            {i < STEPS.length - 1
-              ? <Button size="sm" variant="primary" disabled={busy || (cta !== undefined && !done)} onClick={() => go(i + 1)}>Next</Button>
-              : <Button size="sm" variant="primary" disabled={busy || !done} onClick={leaveTour}>Finish</Button>}
-          </div>
+          <Button variant="quiet" onClick={leaveTour}>
+            Leave demo
+          </Button>
         </div>
       </div>
     </aside>

@@ -1,108 +1,87 @@
-import { useEffect, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
-import { hasSeededData, presenterToolsEnabled, usingMock } from '../api/client'
-import { setLocal, useLocal } from '../lib/local'
-import { isDemoWorkspace, openTour } from '../lib/workspace'
-import { CursorDot } from './CursorDot'
-import { StatusStrip, type StatusItem } from './StatusStrip'
+import { BookOpenText, ChartBar, House, Question } from '@phosphor-icons/react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { lastSaveOk, useLocal } from '../lib/local'
+import { Settings } from './Settings'
 
-const links = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/study', label: 'Study' },
-  { to: '/tools', label: 'Study tools' },
-  { to: '/questions', label: 'Questions' },
+const TABS = [
+  { to: '/', label: 'Today', Icon: House, also: [] },
+  { to: '/progress', label: 'Progress', Icon: ChartBar, also: ['/insights'] },
+  { to: '/questions', label: 'Questions', Icon: Question, also: [] },
+  { to: '/tools', label: 'Tools', Icon: BookOpenText, also: [] },
 ]
 
-export function PageShell({
-  children, where, status = [], next, focus = false,
-}: { children: ReactNode; where: string; status?: StatusItem[]; next?: string; focus?: boolean }) {
-  const cursorDot = useLocal((s) => s.cursorDot)
-  const theme = useLocal((s) => s.theme)
-  const openQuestions = useLocal((s) => s.questions.filter((q) => !q.resolved).length)
+// `bare` pages (a session) have no tabs: there is one thing to do there.
+export function PageShell({ children, title, bare = false }: { children: ReactNode; title: string; bare?: boolean }) {
+  const open = useLocal((s) => s.questions.filter((q) => !q.resolved).length)
+  const saved = useLocal(() => lastSaveOk)
   const { pathname } = useLocation()
-
+  const main = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (theme === 'system') document.documentElement.removeAttribute('data-theme')
-    else document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
+    document.title = title === 'Today' ? 'Attune' : `${title} | Attune`
+  }, [title])
+  // A new page starts at its top, also for a screen reader.
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    main.current?.focus({ preventScroll: true })
+  }, [pathname])
 
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:p-2">
-        Skip to content
-      </a>
-      {!focus && (
-        <header className="relative z-10">
-          <nav aria-label="Main" className="mx-auto flex max-w-6xl flex-wrap items-center gap-1 px-4 py-3">
-            <NavLink to="/" className="mr-4 flex items-center gap-2 text-xl font-extrabold tracking-tight no-underline">
-              <span aria-hidden className="size-3 rounded-full bg-accent" />
-              Attune
-            </NavLink>
-            {links.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                end={l.end}
-                className={({ isActive }) =>
-                  `rounded-(--radius-ctl) px-3 py-2 text-sm font-semibold no-underline ${isActive ? 'bg-ink text-bg' : 'text-ink hover:bg-sunken'}`
-                }
-              >
-                {l.label}
-                {l.to === '/questions' && openQuestions > 0 && (
-                  <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs text-accent-ink" aria-label={`${openQuestions} open`}>
-                    {openQuestions}
-                  </span>
-                )}
-              </NavLink>
-            ))}
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs text-muted">{usingMock ? 'Browser demo' : 'Backend mode'}</span>
-              {!isDemoWorkspace && (
-                <button onClick={openTour} className="rounded-full border border-ink px-3 py-1 text-sm font-semibold hover:bg-sunken">Guided demo</button>
-              )}
-              {hasSeededData() && (
-                <span className="rounded-full border border-ink px-2 py-0.5 text-xs font-bold uppercase" title="Multi-week history is seeded for the demo">
-                  Demo data
-                </span>
-              )}
-              <details className="relative" onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.currentTarget.open = false
-                  e.currentTarget.querySelector('summary')?.focus()
-                }
-              }}>
-                <summary className="cursor-pointer rounded-(--radius-ctl) px-3 py-2 text-sm font-semibold">Display</summary>
-                <div className="absolute right-0 top-full z-20 mt-2 w-60 space-y-4 rounded-(--radius-card) border border-line bg-surface p-4 shadow-lg">
-                  <label className="flex items-center justify-between gap-2 text-sm">
-                    <span>Theme</span>
-                    <select
-                      value={theme}
-                      onChange={(e) => setLocal({ theme: e.target.value as 'system' | 'light' | 'dark' })}
-                      className="rounded-(--radius-ctl) border border-line bg-surface px-2 py-1 text-ink"
-                    >
-                      <option value="system">System</option>
-                      <option value="light">Light</option>
-                      <option value="dark">Dark</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center justify-between gap-2 text-sm">
-                    Moving cursor
-                    <input type="checkbox" checked={cursorDot} onChange={(e) => setLocal({ cursorDot: e.target.checked })} className="size-5" />
-                  </label>
-                  {presenterToolsEnabled && (
-                    <NavLink to="/dev" className="block border-t border-line pt-3 text-sm text-muted underline">Demo tools</NavLink>
-                  )}
-                </div>
-              </details>
-            </div>
-          </nav>
-        </header>
-      )}
-      {(focus || (presenterToolsEnabled && pathname === '/dev')) && <StatusStrip where={where} items={status} next={next} />}
-      <main id="main" className={`relative z-0 mx-auto w-full max-w-6xl flex-1 px-4 ${pathname === '/' ? 'py-3' : 'py-6 sm:py-8'}`}>
+  const warning = !saved && (
+    <p className="notice" role="alert">
+      Your browser is blocking storage, so nothing here is being saved.
+    </p>
+  )
+  if (bare)
+    return (
+      <main id="main" ref={main} tabIndex={-1}>
+        {warning}
         {children}
       </main>
-      <CursorDot enabled={cursorDot && !focus && !pathname.startsWith('/session')} />
+    )
+  return (
+    <div className="app">
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault()
+          main.current?.focus()
+        }}
+      >
+        Skip to content
+      </a>
+      <header className="head">
+        <Link to="/" className="brand">
+          Attune
+        </Link>
+        <Settings />
+      </header>
+      <nav aria-label="Main" className="tabs">
+        {TABS.map(({ to, label, Icon, also }) => {
+          const here = pathname === to || also.some((p) => pathname.startsWith(p))
+          return (
+            <Link key={to} to={to} aria-current={here ? 'page' : undefined}>
+              <Icon size={28} weight={here ? 'fill' : 'regular'} aria-hidden="true" />
+              <span>{label}</span>
+              {to === '/questions' && open > 0 && (
+                <b className="count">
+                  {open}
+                  <span className="sr-only"> open</span>
+                </b>
+              )}
+            </Link>
+          )
+        })}
+      </nav>
+      <main id="main" ref={main} tabIndex={-1}>
+        {warning}
+        {children}
+      </main>
     </div>
   )
 }

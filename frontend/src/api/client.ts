@@ -56,7 +56,7 @@ export const api = {
   addMaterial: (id: number, b: { title?: string; text?: string; pdf_base64?: string }) =>
     usingMock ? viaMock(() => mock.addMaterial(id, b)) : post<{ material_id: number; chunk_count: number }>(`/subjects/${id}/material`, b),
   subjectState: (id: number) => (usingMock ? viaMock(() => mock.subjectState(id)) : http<SubjectState>(`/subjects/${id}/state`)),
-  createSession: (b: { subject_id: number; method?: Method }) =>
+  createSession: (b: { subject_id: number; method?: Method; planned_minutes?: number }) =>
     usingMock ? viaMock(() => mock.createSession(b)) : post<Session>('/sessions', b),
   nextItem: (sid: number) => (usingMock ? viaMock(() => mock.nextItem(sid)) : http<NextItem>(`/sessions/${sid}/next-item`)),
   answer: (sid: number, b: AnswerBody) => (usingMock ? viaMock(() => mock.answer(sid, b)) : post<AnswerResult>(`/sessions/${sid}/answer`, b)),
