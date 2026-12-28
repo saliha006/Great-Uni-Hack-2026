@@ -1,7 +1,8 @@
 // Frontend-only state (not in PRD §11): frog choice, open questions, activity log, settings,
 // resume point. Uses the current workspace's browser storage.
 import { useRef, useSyncExternalStore } from 'react'
-import type { Item, ProbeBody, Session } from '../api/types'
+import type { Item, Method, ProbeBody, Session } from '../api/types'
+import { dayKey } from './activity'
 import { LOCAL_STORAGE_KEY, workspaceStorage } from './workspace'
 
 export type TimerMode = 'ADAPTIVE' | 'POMODORO' | 'UNTIMED'
@@ -20,10 +21,14 @@ export interface ActivityEntry {
   date: string // YYYY-MM-DD, local
   kind: 'SESSION' | 'FROG' | 'QUESTION_RESOLVED'
   label: string
+  subjectId?: number // sessions only, so Today can say how the last one went
+  method?: Method
+  score?: number
 }
 
 export interface QuickCheckDraft {
   phase: 'draft'
+  at?: number // the question on screen; items.length is "How did it feel?"
   items: Item[]
   answers: Record<number, { answer: string; latency_ms: number }>
   felt: ProbeBody['felt_rating'] | null
@@ -43,17 +48,13 @@ export interface Resume {
 export interface LocalState {
   frogSubjectId: number | null
   frogDate: string | null // frog choice is per day
-  frogSkipped: string | null // "not today" date
   questions: Question[]
   activity: ActivityEntry[]
   timerMode: TimerMode
   pomodoroWork: number
   pomodoroBreak: number
-  cursorDot: boolean
-  dnd: { phone: boolean; laptop: boolean } // simulated only
   resume: Resume | null
   seededFlag: boolean
-  theme: 'system' | 'light' | 'dark'
   showAttention: boolean
   simulateDrift: boolean // dev panel: inflate reported latency so the demo can trigger drift
 }
@@ -61,17 +62,13 @@ export interface LocalState {
 const initial: LocalState = {
   frogSubjectId: null,
   frogDate: null,
-  frogSkipped: null,
   questions: [],
   activity: [],
   timerMode: 'ADAPTIVE',
   pomodoroWork: 25,
   pomodoroBreak: 5,
-  cursorDot: true,
-  dnd: { phone: true, laptop: true },
   resume: null,
   seededFlag: false,
-  theme: 'system',
   showAttention: true,
   simulateDrift: false,
 }
@@ -95,7 +92,7 @@ export function setLocal(patch: Partial<LocalState> | ((s: LocalState) => Partia
     workspaceStorage().setItem(LOCAL_STORAGE_KEY, JSON.stringify(state))
     lastSaveOk = true
   } catch {
-    lastSaveOk = false // shown in the status strip as "Not saved"
+    lastSaveOk = false // the page says so
   }
   listeners.forEach((l) => l())
 }
@@ -127,11 +124,10 @@ export function useLocal<T>(select: (s: LocalState) => T): T {
 }
 export const getLocal = () => state
 
-export const todayKey = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const todayKey = () => dayKey(new Date())
 
-export function logActivity(kind: ActivityEntry['kind'], label: string, date = todayKey()) {
-  setLocal((s) => ({ activity: [...s.activity, { date, kind, label }] }))
+export function logActivity(kind: ActivityEntry['kind'], label: string, session?: Pick<ActivityEntry, 'subjectId' | 'method' | 'score'>) {
+  setLocal((s) => ({ activity: [...s.activity, { date: todayKey(), kind, label, ...session }] }))
 }
 
 export function addQuestion(text: string, subjectId?: number, subjectName?: string) {

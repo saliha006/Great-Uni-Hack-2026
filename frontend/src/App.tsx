@@ -1,42 +1,45 @@
-import { Link, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { presenterToolsEnabled } from './api/client'
-import { Home } from './pages/Home'
-import { Onboarding } from './pages/Onboarding'
-import { SessionPage } from './pages/Session'
-import { Insights } from './pages/Insights'
-import { Dev } from './pages/Dev'
-import { Progress } from './pages/Progress'
-import { Questions } from './pages/Questions'
-import { Dashboard } from './pages/Dashboard'
 import { PageShell } from './components/PageShell'
 import { Tour } from './components/Tour'
-import { Tools } from './pages/Tools'
+import { ButtonLink } from './components/ui'
 import { isDemoWorkspace } from './lib/workspace'
+import { Dev } from './pages/Dev'
+import { Onboarding } from './pages/Onboarding'
+import { Progress } from './pages/Progress'
+import { Questions } from './pages/Questions'
+import { SessionPage } from './pages/Session'
+import { Today } from './pages/Today'
+import { Tools } from './pages/Tools'
 
 export function App() {
   return (
     <>
-    {isDemoWorkspace && <Tour />}
-    <Routes>
-      <Route path="/" element={<Dashboard />} />
-      <Route path="/study" element={<Home />} />
-      <Route path="/onboarding" element={<Onboarding />} />
-      <Route path="/session/:id" element={<SessionPage />} />
-      <Route path="/insights/:subjectId" element={<Insights />} />
-      <Route path="/progress" element={<Progress />} />
-      <Route path="/questions" element={<Questions />} />
-      {presenterToolsEnabled && <Route path="/dev" element={<Dev />} />}
-      <Route path="/tools" element={<Tools />} />
-      <Route
-        path="*"
-        element={
-          <PageShell where="Page not found">
-            <h1 className="text-3xl font-extrabold">That page doesn't exist.</h1>
-            <Link to="/" className="mt-4 inline-block font-semibold underline">Go to dashboard</Link>
-          </PageShell>
-        }
-      />
-    </Routes>
+      {isDemoWorkspace && <Tour />}
+      <Routes>
+        <Route path="/" element={<Today />} />
+        <Route path="/study" element={<Navigate to="/" replace />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/session/:id" element={<SessionPage />} />
+        <Route path="/progress" element={<Progress />} />
+        <Route path="/insights/:subjectId" element={<Progress />} />
+        <Route path="/questions" element={<Questions />} />
+        <Route path="/tools" element={<Tools />} />
+        {presenterToolsEnabled && <Route path="/dev" element={<Dev />} />}
+        <Route
+          path="*"
+          element={
+            <PageShell title="Page not found">
+              <div className="page">
+                <h1>That page doesn't exist</h1>
+                <div>
+                  <ButtonLink to="/">Go to Today</ButtonLink>
+                </div>
+              </div>
+            </PageShell>
+          }
+        />
+      </Routes>
     </>
   )
 }

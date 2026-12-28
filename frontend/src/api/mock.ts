@@ -199,7 +199,7 @@ export const mock = {
     await wait(80)
     return state(subj(subjectId))
   },
-  async createSession(body: { subject_id: number; method?: Method }): Promise<Session> {
+  async createSession(body: { subject_id: number; method?: Method; planned_minutes?: number }): Promise<Session> {
     await wait()
     const rec = subj(body.subject_id)
     const plan = body.method ? { ...rec.plan, method: body.method } : rec.plan
@@ -208,7 +208,7 @@ export const mock = {
     const picked = plan.method === 'FEYNMAN'
       ? [{ item: { kind: 'FEYNMAN_BRIEF' as const, prompt: `Teach Sam about ${rec.bank.topic}. Explain it as if they have never heard of it.`, difficulty: 2 as const, expected_seconds: 180 }, answer: '', keywords: [] }]
       : (isDemoWorkspace ? pool : [...pool].sort(() => Math.random() - 0.5)).slice(0, 6)
-    const session: Session = { id: sid, subject_id: rec.subject.id, method: plan.method, mode: plan.mode, planned_minutes: plan.session_minutes, chunk_id: 1, reason: plan.reason }
+    const session: Session = { id: sid, subject_id: rec.subject.id, method: plan.method, mode: plan.mode, planned_minutes: body.planned_minutes ?? plan.session_minutes, chunk_id: 1, reason: plan.reason }
     db.sessions[sid] = {
       session, queue: picked.map((b) => makeItem(sid, b, 'MAIN')), served: 0, difficultyCap: 5,
       latencies: [], events: [], scores: [], lastIntervention: 0, drifts: 0, breaks: 0, started: Date.now(), probeIds: [],
@@ -242,7 +242,7 @@ export const mock = {
     s.scores.push(score)
     save()
     return rec.item.kind === 'MCQ'
-      ? { score, correct: score === 1, feedback: score === 1 ? 'Correct.' : `Not quite. The answer is "${rec.bank.answer}".` }
+      ? { score, correct: score === 1, reveal: rec.bank.answer }
       : { score, correct: null, feedback: score >= 0.5 ? 'That covers the key idea.' : 'Some key ideas are missing.', reveal: rec.bank.answer }
   },
   async events(sessionId: number, body: { events: SessionEvent[] }): Promise<EventsResult> {

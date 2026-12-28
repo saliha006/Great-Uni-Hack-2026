@@ -258,6 +258,8 @@ class MaterialResult(BaseModel):
 class SessionCreate(BaseModel):
     subject_id: int
     method: Method | None = None
+    # Additive (contract change 2026-12-28): the time set on the dial; the plan's own length when it's left out.
+    planned_minutes: int | None = Field(default=None, ge=5, le=60)
 
 
 class VoiceContext(BaseModel):

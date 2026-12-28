@@ -489,8 +489,10 @@ def _main_items(method: str, bank: dict, chunk: db.ChunkRow, subject_name: str) 
                 + [{"kind": "SHORT_ANSWER", "prompt": q["prompt"], "answer_key": q["answer"], "rubric": q["rubric"],
                         "difficulty": 3, "expected_seconds": 60} for q in bank["short"]])
     if method == "FEYNMAN":
-        return [{"kind": "FEYNMAN_BRIEF", "prompt": f"Explain this part of {subject_name} to Sam, a curious student "
-                     "who knows nothing about it. Use your own words and an example.",
+        # The first words say which part to teach without giving any of it away.
+        start = " ".join(chunk.text.split()[:8])
+        return [{"kind": "FEYNMAN_BRIEF", "prompt": f"Explain the part of your {subject_name} notes that starts "
+                     f"\"{start}...\" Sam knows nothing about it, so use your own words and an example.",
                      "rubric": chunk.key_points_json, "difficulty": 3, "expected_seconds": 240}]
     return [{"kind": "RECALL_PROMPT", "prompt": q["prompt"], "answer_key": q["answer"], "difficulty": 2, "expected_seconds": 45}
             for q in bank["recall"]]
@@ -537,7 +539,7 @@ def create_session(ses: Session, body: s.SessionCreate) -> s.Session:
         main_items = _main_items(method, bank, chunk, subject.name)
 
     row = db.SessionRow(subject_id=subject.id, chunk_id=chunk.id, method=method, mode=mode,
-                        planned_minutes=plan.session_minutes, started_at=clock.now())
+                        planned_minutes=body.planned_minutes or plan.session_minutes, started_at=clock.now())
     ses.add(row)
     ses.flush()
     for spec in main_items:

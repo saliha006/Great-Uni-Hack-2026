@@ -39,6 +39,16 @@ minute, and adapts each session to your attention.** When progress stops improvi
 | **Readiness + insights** | Method comparison with uncertainty ranges, scores over time, and a readiness estimate with a confidence label |
 | **Support profiles** | Opt-in shorter fixed blocks, reading support and a reading-friendly display, chosen by need and never by diagnosis |
 
+## The interface
+
+- **Today** has one thing to do: a method, a glass timer you turn to set the minutes, and Start.
+- **A session** shows one question at a time with one big button. The same timer empties at the top; press it to pause.
+- **Progress** has a glass reader you slide along your sessions, and says what Attune changed and why.
+- **Settings**, on every page: three text sizes, wider spacing, three page tints (Sea, Sand, Night) and no motion. The
+  typeface is Atkinson Hyperlegible Next, and a method is always a shape as well as a colour.
+
+The glass is drawn with WebGL 2 (`frontend/src/glass/`), with a plain canvas version for browsers without it.
+
 ## Why it's different
 
 | Aspect | Typical study app | Attune |
@@ -127,10 +137,10 @@ needs ElevenLabs credentials.
 ## Demo in two minutes
 
 [Open the Ada browser demo](https://great-uni-hack-2026.vercel.app/demo). Choose **Load Ada**, compare Active Recall,
-Practice Test and Feynman in Insights, then advance twice to see the plateau reflection and the recorded outcome of
-her seven-day Feynman trial. The trial result shows a gain of 9.4 percentage points in the seeded history.
+Practice Test and Feynman on the Progress page, then move on 7 days twice to see the plateau reflection and the recorded
+outcome of her seven-day Feynman trial. The trial result shows a gain of 9.4 percentage points in the seeded history.
 
-![Ada’s seeded Insights showing method fit, Quick Check scores, and the Feynman trial reflection](assets/demo/ada-insights.png)
+![Ada’s seeded Progress page: every session as a glass piece on a chart, and why Attune kept Feynman](assets/demo/ada-insights.png)
 
 [Watch the walkthrough (WebM)](assets/demo/ada-walkthrough.webm)
 
@@ -221,7 +231,7 @@ Browser (React)  ──REST──>  FastAPI backend  ──>  Engine (pure Pytho
 
 | Layer | Path | Status |
 |---|---|---|
-| Frontend (React + Vite) | `frontend/` | onboarding, home, session, progress, insights and dev pages |
+| Frontend (React + Vite) | `frontend/` | onboarding, today, session, progress, questions, tools and demo pages |
 | Backend API (FastAPI + SQLModel) | `backend/app/` | all endpoints live (`/openapi.json`) |
 | Engine (pure functions, no I/O) | `backend/engine/` | method fit, attention, diagnosis, reflection, readiness, demo personas |
 | Data | SQLite | local; seeded rows are flagged and labelled |
